@@ -160,13 +160,11 @@ final class AppController: NSObject, NSMenuDelegate {
 
     private func updateStatusIcon() {
         guard let button = statusItem?.button else { return }
-        let name: String
-        if prefs.paused { name = "pause.circle" }
-        else if stack.isCollecting || !stack.queue.isEmpty { name = "square.stack.3d.up.fill" }
-        else { name = "list.clipboard" }
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Pasta")
-        image?.isTemplate = true
-        button.image = image
+        let state: MenuBarIcon.State
+        if prefs.paused { state = .paused }
+        else if stack.isCollecting { state = .collecting }
+        else { state = .normal }
+        button.image = MenuBarIcon.image(state)
         button.title = stack.queue.isEmpty ? "" : " \(stack.queue.count)"
         button.imagePosition = .imageLeading
     }
