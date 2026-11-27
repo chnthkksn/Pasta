@@ -1,0 +1,120 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Pasta icon: a nest of spaghetti on a clipboard">
+</p>
+
+<h1 align="center">Pasta</h1>
+
+<p align="center"><b>A free, open-source, keyboard-first clipboard manager for macOS.</b><br>
+Everything you copy, one shortcut away. No subscription, no account, no cloud. Your clipboard stays on your Mac.</p>
+
+<p align="center">
+  <a href="https://github.com/chnthkksn/Pasta/releases/latest"><b>Download for macOS</b></a> ·
+  macOS 14 Sonoma or later · Apple Silicon & Intel
+</p>
+
+<p align="center"><img src="docs/screenshot.png" width="420" alt="Pasta Quick Paste window listing recent clipboard items"></p>
+
+## Features
+
+- **Clipboard history**: text, rich text, links, images and files, with the app each clip came from.
+- **Quick Paste**: press <kbd>⇧⌘V</kbd> anywhere, pick an item, and Pasta pastes it straight into the app you were using.
+- **Instant search**: just start typing; fuzzy, typo-tolerant search across your whole history.
+- **Number keys**: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> paste one of your last ten clips instantly.
+- **Preview on demand**: compact list by default; <kbd>space</kbd> opens a preview of text, images and files.
+- **Sequential paste**: <kbd>⌃⌘C</kbd> starts collecting, copy several things, then <kbd>⌃⌘V</kbd> pastes them back in order. Or queue existing clips with <kbd>→</kbd>.
+- **25+ text transforms** with live preview (<kbd>⌘↩</kbd>): plain text, change case, `camelCase`/`snake_case`/`kebab-case`, trim, sort/dedupe lines, URL & Base64 encode/decode, format/minify JSON, strip HTML, Markdown quote, bullets… <kbd>⇧⌘↩</kbd> repeats the last one.
+- **Share** any clip through the macOS share sheet (<kbd>⇧↩</kbd>).
+- **Pins**: keep snippets you reuse forever (<kbd>⌘P</kbd>). Pinned items survive history limits and "Clear History".
+- **Filters**: All / Pinned / Text / Links / Images / Files, cycled with <kbd>⌘←</kbd> <kbd>⌘→</kbd> or <kbd>⇥</kbd>.
+- **Privacy first**:
+  - Ignores passwords and other data marked *concealed* or *transient* (the [nspasteboard.org](http://nspasteboard.org) convention that password managers use).
+  - Never records from apps you exclude (password managers excluded by default).
+  - One-click pause.
+  - Stored only locally in `~/Library/Application Support/Pasta`. No network access, no telemetry.
+- **Light**: native Swift/AppKit/SwiftUI, a ~1.5 MB download, lives quietly in the menu bar.
+- **Customisable**: your own global shortcuts, history size (100 – 5000), launch at login.
+
+## Install
+
+1. Download the latest `Pasta-x.y.z.dmg` from [Releases](https://github.com/chnthkksn/Pasta/releases/latest).
+2. Open it and drag **Pasta** to **Applications**.
+3. The first time, **right-click Pasta → Open** (the app is free and not notarized by Apple, so Gatekeeper asks once).
+   Or run: `xattr -dr com.apple.quarantine /Applications/Pasta.app`
+4. When asked, allow Pasta in **System Settings › Privacy & Security › Accessibility**. That's what lets it paste for you.
+   Without it, Pasta still copies the item and you press <kbd>⌘V</kbd> yourself.
+
+## Keyboard shortcuts
+
+**Global** (change them in Settings › Shortcuts)
+
+| Shortcut | Action |
+|---|---|
+| <kbd>⇧⌘V</kbd> | Open / close Quick Paste |
+| <kbd>⌃⌘C</kbd> | Start / stop sequential paste (collect copies into a queue) |
+| <kbd>⌃⌘V</kbd> | Paste next item from the queue |
+
+**Inside Quick Paste**
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↩</kbd> | Paste |
+| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Paste one of the last ten items (also <kbd>⌘1</kbd> … <kbd>⌘0</kbd>) |
+| <kbd>⌘↩</kbd> | Choose a transform, then paste |
+| <kbd>⇧⌘↩</kbd> | Paste with the last transform |
+| <kbd>⇧↩</kbd> | Share |
+| <kbd>⌥↩</kbd> | Paste as plain text |
+| <kbd>⌥⌘↩</kbd> | Copy without pasting |
+| <kbd>space</kbd> | Show / hide preview |
+| <kbd>→</kbd> / <kbd>←</kbd> | Add to / remove from the sequential paste queue |
+| <kbd>⌘←</kbd> / <kbd>⌘→</kbd> or <kbd>⇥</kbd> | Previous / next filter |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move selection (<kbd>⌘↑</kbd>/<kbd>⌘↓</kbd> jump to top/bottom) |
+| <kbd>⌘P</kbd> | Pin / unpin |
+| <kbd>⌘⌫</kbd> | Delete |
+| just type | Search (number keys paste only while the search field is empty) |
+| <kbd>esc</kbd> | Close |
+
+## Build from source
+
+Requires macOS 14+ and Swift 5.10+ (the Xcode Command Line Tools are enough; full Xcode is not needed).
+
+```sh
+git clone https://github.com/chnthkksn/Pasta.git
+cd Pasta
+swift run PastaChecks      # checks for transforms & search
+./scripts/build-app.sh     # → build/Pasta.app
+./scripts/make-dmg.sh      # → build/Pasta-<version>.dmg
+open build/Pasta.app
+```
+
+`UNIVERSAL=1 ./scripts/build-app.sh` builds an Apple Silicon + Intel binary (needs full Xcode).
+Set `SIGN_IDENTITY="Developer ID Application: …"` to sign with your own certificate.
+`swift scripts/make-icon.swift <dir>` regenerates the icon set.
+
+Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow attaches a universal DMG to the release.
+
+## Project layout
+
+```
+Sources/PastaCore/     Pure Swift: text transforms + fuzzy search
+Sources/PastaChecks/   Dependency-free checks for PastaCore
+Sources/Pasta/         The app
+  ClipboardMonitor     Watches NSPasteboard, applies privacy rules
+  HistoryStore         JSON + PNG storage, dedupe, pruning
+  PanelController      Floating non-activating window + keyboard handling
+  PanelView            SwiftUI UI: list, preview, transforms
+  AppController        Menu bar item, hotkeys, paste flow, sequential paste
+  Paster / HotKeyCenter  Pasteboard writes, ⌘V synthesis, Carbon global hotkeys
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Ideas on the roadmap:
+
+- iCloud / local-network sync between Macs
+- Saved snippet collections with custom names and per-item shortcuts
+- Custom user-defined transforms (regex replace, shell scripts)
+- Optional OCR search inside copied images
+
+## License
+
+[MIT](LICENSE). Free for everyone, forever.
