@@ -102,10 +102,12 @@ final class AppController: NSObject, NSMenuDelegate {
     func pasteNextFromStack() {
         while let id = stack.popNext() {
             if let item = store.item(id: id) {
+                log.info("Queue: pasting next item, \(self.stack.queue.count) left")
                 paste(item, plainText: false, autoPaste: true)
                 return
             }
         }
+        log.info("Queue: empty")
         NSSound.beep()
     }
 
@@ -130,15 +132,22 @@ final class AppController: NSObject, NSMenuDelegate {
     // MARK: Hotkeys
 
     private func registerHotKeys() {
-        HotKeyCenter.shared.register(id: HotKeyID.open.rawValue, combo: prefs.openHotKey) { [weak self] in
-            self?.panel.toggle()
+        let results = [
+            ("open \(prefs.openHotKey.display)", HotKeyCenter.shared.register(id: HotKeyID.open.rawValue, combo: prefs.openHotKey) { [weak self] in
+                self?.panel.toggle()
+            }),
+            ("paste next \(prefs.pasteNextHotKey.display)", HotKeyCenter.shared.register(id: HotKeyID.pasteNext.rawValue, combo: prefs.pasteNextHotKey) { [weak self] in
+                self?.pasteNextFromStack()
+            }),
+            ("toggle queue \(prefs.toggleQueueHotKey.display)", HotKeyCenter.shared.register(id: HotKeyID.toggleQueue.rawValue, combo: prefs.toggleQueueHotKey) { [weak self] in
+                self?.toggleStack()
+            }),
+        ]
+        for (name, ok) in results {
+            if ok { log.info("Hotkey registered: \(name, privacy: .public)") }
+            else { log.error("Hotkey FAILED to register (taken by another app?): \(name, privacy: .public)") }
         }
-        HotKeyCenter.shared.register(id: HotKeyID.pasteNext.rawValue, combo: prefs.pasteNextHotKey) { [weak self] in
-            self?.pasteNextFromStack()
-        }
-        HotKeyCenter.shared.register(id: HotKeyID.toggleQueue.rawValue, combo: prefs.toggleQueueHotKey) { [weak self] in
-            self?.toggleStack()
-        }
+        log.info("Accessibility trusted: \(Paster.isTrusted)")
     }
 
     // MARK: Status item

@@ -1,6 +1,9 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import os
+
+let log = Logger(subsystem: "io.github.chnthkksn.pasta", category: "app")
 
 @MainActor
 enum Paster {
@@ -52,8 +55,13 @@ enum Paster {
     }
 
     /// Sends ⌘V to the frontmost app. Requires Accessibility permission.
-    static func sendPasteKeystroke(after delay: TimeInterval = 0.08) {
+    ///
+    /// Waits until ⌃, ⌥ and ⇧ are physically released first: when triggered from a global
+    /// hotkey such as ⌃⌘V the user is still holding those keys, and macOS would merge them
+    /// into our synthetic event (turning ⌘V into ⌃⌘V, which is the hotkey itself).
+    static func sendPasteKeystroke(after delay: TimeInterval = 0.05) {
         guard isTrusted else {
+            log.notice("Paste skipped: Accessibility permission not granted")
             // The item is already on the clipboard; ask for permission once per launch, not on every paste.
             if !promptedThisLaunch {
                 promptedThisLaunch = true
@@ -61,18 +69,30 @@ enum Paster {
             }
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            let source = CGEventSource(stateID: .combinedSessionState)
-            // Avoid physically held modifiers (e.g. from the hotkey) leaking into the paste.
-            source?.setLocalEventsFilterDuringSuppressionState(
-                [.permitLocalMouseEvents, .permitSystemDefinedEvents], state: .eventSuppressionStateSuppressionInterval)
-            let key = CGKeyCode(kVK_ANSI_V)
-            let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
-            let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-            down?.flags = .maskCommand
-            up?.flags = .maskCommand
-            down?.post(tap: .cgAnnotatedSessionEventTap)
-            up?.post(tap: .cgAnnotatedSessionEventTap)
+        let deadline = Date().addingTimeInterval(2)
+        func attempt() {
+            let held = CGEventSource.flagsState(.hidSystemState)
+                .intersection([.maskControl, .maskAlternate, .maskShift])
+            if !held.isEmpty, Date() < deadline {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.015, execute: attempt)
+                return
+            }
+            postCommandV()
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: attempt)
+    }
+
+    private static func postCommandV() {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        source?.setLocalEventsFilterDuringSuppressionState(
+            [.permitLocalMouseEvents, .permitSystemDefinedEvents], state: .eventSuppressionStateSuppressionInterval)
+        let key = CGKeyCode(kVK_ANSI_V)
+        let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+        let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
+        down?.flags = .maskCommand
+        up?.flags = .maskCommand
+        down?.post(tap: .cgAnnotatedSessionEventTap)
+        up?.post(tap: .cgAnnotatedSessionEventTap)
+        log.info("Posted ⌘V")
     }
 }
