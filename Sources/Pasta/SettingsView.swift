@@ -68,14 +68,23 @@ struct GeneralSettings: View {
                     }
                 Toggle("Paste automatically after choosing an item", isOn: $prefs.pasteOnSelect)
                 if prefs.pasteOnSelect {
-                    HStack {
-                        Image(systemName: state.trusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(state.trusted ? .green : .orange)
-                        Text(state.trusted ? "Accessibility access granted" : "Needs Accessibility access to paste")
-                            .foregroundStyle(.secondary)
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Image(systemName: state.trusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(state.trusted ? .green : .orange)
+                            Text(state.trusted ? "Accessibility access granted" : "Needs Accessibility access to paste")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if !state.trusted {
+                                Button("Grant…") { Paster.requestAccessibility() }
+                                Button("Reset") { Paster.resetAccessibility() }
+                            }
+                        }
                         if !state.trusted {
-                            Button("Grant…") { Paster.requestAccessibility() }
+                            Text("Already switched on in System Settings? macOS is remembering an older copy of Pasta. Click Reset, then switch Pasta on again.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .font(.callout)
@@ -125,7 +134,7 @@ struct ShortcutSettings: View {
                 shortcutRow("→ / ←", "Add to / remove from sequential queue")
                 shortcutRow("⌘← / ⌘→", "Previous / next filter")
                 shortcutRow("⌘P", "Pin / unpin")
-                shortcutRow("⌘⌫", "Delete")
+                shortcutRow("⌫ / ⌘⌫", "Delete (⌫ while the search field is empty)")
                 shortcutRow("type", "Search")
             }
         }

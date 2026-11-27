@@ -185,8 +185,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
             return true
         case kVK_Delete, kVK_ForwardDelete:
-            if cmd, let item = model.selected { actions.delete(item); return true }
-            return false
+            // ⌘⌫ always deletes; plain ⌫ deletes while the search field is empty.
+            guard cmd || (flags.isEmpty && searchEmpty && !model.transformMode) else { return false }
+            if let item = model.selected { actions.delete(item) } else { NSSound.beep() }
+            return true
         default:
             break
         }

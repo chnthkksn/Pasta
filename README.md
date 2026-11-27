@@ -47,6 +47,8 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
    Or run: `xattr -dr com.apple.quarantine /Applications/Pasta.app`
 4. When asked, allow Pasta in **System Settings › Privacy & Security › Accessibility**. That's what lets it paste for you.
    Without it, Pasta still copies the item and you press <kbd>⌘V</kbd> yourself.
+   If Pasta is switched on there but still says it needs access (this happens after updating), open
+   **Settings › General** in Pasta and click **Reset**, then switch Pasta on again.
 
 ## Keyboard shortcuts
 
@@ -74,7 +76,7 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
 | <kbd>⌘←</kbd> / <kbd>⌘→</kbd> or <kbd>⇥</kbd> | Previous / next filter |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move selection (<kbd>⌘↑</kbd>/<kbd>⌘↓</kbd> jump to top/bottom) |
 | <kbd>⌘P</kbd> | Pin / unpin |
-| <kbd>⌘⌫</kbd> | Delete |
+| <kbd>⌫</kbd> or <kbd>⌘⌫</kbd> | Delete (plain <kbd>⌫</kbd> while the search field is empty) |
 | just type | Search (number keys paste only while the search field is empty) |
 | <kbd>esc</kbd> | Close |
 
@@ -92,7 +94,7 @@ open build/$(uname -m)/Pasta.app
 ```
 
 Set `ARCH=arm64` or `ARCH=x86_64` to build for a specific architecture (cross-compiling works with just the Command Line Tools).
-Set `SIGN_IDENTITY="Developer ID Application: …"` to sign with your own certificate.
+Signing: run `./scripts/create-signing-cert.sh` once to create a free self-signed certificate. Builds then keep a stable identity, so macOS remembers the Accessibility permission across rebuilds; ad-hoc builds lose it every time. Or set `SIGN_IDENTITY="Developer ID Application: …"` to use your own certificate. For releases, export the certificate (`./scripts/create-signing-cert.sh pasta.p12`) and store it base64-encoded in the repo secrets `SIGNING_P12_BASE64` / `SIGNING_P12_PASSWORD`.
 `swift scripts/make-icon.swift <dir>` regenerates the icon set.
 
 Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow attaches Apple Silicon and Intel DMGs to the release.

@@ -32,6 +32,7 @@ enum Paster {
     }
 
     static var isTrusted: Bool { AXIsProcessTrusted() }
+    private static var promptedThisLaunch = false
 
     @discardableResult
     static func requestAccessibility() -> Bool {
@@ -39,10 +40,25 @@ enum Paster {
         return AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
+    /// Clears a stale Accessibility entry (e.g. one recorded for an older build of Pasta),
+    /// then asks macOS to show the permission prompt again.
+    static func resetAccessibility() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        task.arguments = ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "io.github.chnthkksn.pasta"]
+        try? task.run()
+        task.waitUntilExit()
+        requestAccessibility()
+    }
+
     /// Sends ⌘V to the frontmost app. Requires Accessibility permission.
     static func sendPasteKeystroke(after delay: TimeInterval = 0.08) {
         guard isTrusted else {
-            requestAccessibility()
+            // The item is already on the clipboard; ask for permission once per launch, not on every paste.
+            if !promptedThisLaunch {
+                promptedThisLaunch = true
+                requestAccessibility()
+            }
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {

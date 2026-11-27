@@ -175,7 +175,7 @@ struct PanelView: View {
                 hint("␣", "Preview")
                 hint("→", "Queue")
                 if model.showPreview {
-                    hint("⌘⌫", "Delete")
+                    hint("⌫", "Delete")
                     hint("⇧↩", "Share")
                     hint("⌥↩", "Plain")
                     hint("⌘P", "Pin")
