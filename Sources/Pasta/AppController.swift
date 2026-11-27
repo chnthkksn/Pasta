@@ -20,6 +20,7 @@ final class AppController: NSObject, NSMenuDelegate {
     func start() {
         store.limit = { [prefs] in prefs.historyLimit }
         store.prune()
+        stack.prune(keeping: Set(store.items.map(\.id)))
 
         monitor.onCapture = { [weak self] item in
             guard let self, self.stack.isCollecting else { return }
@@ -38,8 +39,7 @@ final class AppController: NSObject, NSMenuDelegate {
             togglePin: { [weak self] item in self?.store.togglePin(item.id) },
             delete: { [weak self] item in self?.store.delete(item.id) },
             addToStack: { [weak self] item in
-                guard let self, !self.stack.contains(item.id) else { NSSound.beep(); return }
-                self.stack.push(item.id)
+                guard let self, self.stack.push(item.id, allowDuplicate: false) else { NSSound.beep(); return }
             },
             removeFromStack: { [weak self] item in self?.stack.remove(item.id) },
             share: { [weak self] item in self?.share(item) },
@@ -77,9 +77,7 @@ final class AppController: NSObject, NSMenuDelegate {
         }
     }
 
-    func stop() {
-        store.saveNow()
-    }
+    func stop() {}
 
     // MARK: Pasting
 

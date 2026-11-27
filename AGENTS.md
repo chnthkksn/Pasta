@@ -8,7 +8,7 @@ sequential paste queue.
 
 ```sh
 swift build                          # debug build
-swift run PastaChecks                # checks for PastaCore (transforms + fuzzy search); run before committing
+swift run PastaChecks                # checks for PastaCore (transforms, search, history store); run before committing
 ./scripts/build-app.sh               # release app → build/<arch>/Pasta.app (ARCH=arm64|x86_64)
 ./scripts/make-dmg.sh                # → build/Pasta-<version>-<apple-silicon|intel>.dmg
 open build/$(uname -m)/Pasta.app     # run it (pkill -x Pasta first to restart)
@@ -24,27 +24,30 @@ In zsh, `log` is a shell builtin, so always call `/usr/bin/log`.
   - No XCTest or Swift Testing (`@Test` / `#expect`). Tests are plain checks in `Sources/PastaChecks/main.swift`; add new ones there.
   - Don't add `#Preview` or other macro-based APIs.
 - **New SDK APIs need guards:** `#if compiler(>=6.2)` plus `if #available(macOS 26.0, *)` (see the Liquid Glass panel in `PanelController.makeGlassContainer`). Minimum deployment target is macOS 14.
-- **No third-party dependencies.** AppKit, SwiftUI, Carbon (hotkeys), CryptoKit and ServiceManagement only.
+- **No third-party dependencies.** AppKit, SwiftUI, Carbon (hotkeys), CryptoKit, SQLite3 (system library) and ServiceManagement only.
 - **Never mention other apps or vendors** (competing clipboard managers, password managers, etc.) in the README, UI text, comments, commit messages, release notes or screenshots. Functional identifiers in code, such as the default excluded bundle IDs and pasteboard marker types, are fine, but give them no display names.
-- **No network access or telemetry.** History stays in `~/Library/Application Support/Pasta`.
+- **No network access or telemetry.** History stays in `~/Library/Application Support/Pasta` (`history.sqlite` + `images/`).
 
 ## Architecture
 
 ```
-Sources/PastaCore/      Pure Swift, no AppKit: TextTransforms, FuzzyMatch
-Sources/PastaChecks/    Executable of assertions against PastaCore
+Sources/PastaCore/      No AppKit; covered by PastaChecks
+  ClipItem              Model (text, richText, image, files) + content hashing
+  ClipDatabase          SQLite wrapper; one row per clip, WAL mode
+  HistoryStore          @MainActor ObservableObject: in-memory list for the UI, writes each change to
+                        SQLite; dedupe by contentHash, pruning keeps pinned items; migrates old history.json
+  TextTransforms, FuzzyMatch
+Sources/PastaChecks/    Executable of assertions against PastaCore (store checks use temp directories)
 Sources/Pasta/
   main.swift            NSApplication bootstrap, AppDelegate (accessory / menu bar app)
   AppController         Owns everything: status item menu, global hotkeys, paste flow, queue, share
   ClipboardMonitor      Polls NSPasteboard.changeCount (0.35 s); privacy markers, excluded apps; files > text > image
-  HistoryStore          [ClipItem] as JSON + PNGs; dedupe by SHA-256 contentHash; pruning keeps pinned items
-  ClipItem              Model (text, richText, image, files)
   PanelController       Borderless, non-activating NSPanel + ALL in-panel keyboard handling (local key monitor)
   PanelModel            Query/filter/selection state; results recomputed with Combine
   PanelView             SwiftUI list, preview pane, transform pane, footer hints
   Paster                Pasteboard writes, ⌘V synthesis, Accessibility checks/reset
   HotKeyCenter          Carbon RegisterEventHotKey wrapper
-  PasteStack            Sequential paste queue (in-memory FIFO of item IDs)
+  PasteStack            Sequential paste queue: FIFO of item IDs, saved in UserDefaults; ⌃⌘C never clears it
   Preferences           UserDefaults-backed settings, KeyCombo, ExcludedApp
   SettingsView          Settings window (General / Shortcuts / Privacy)
 ```
@@ -74,6 +77,6 @@ Panel: ↩ paste · 1–9, 0 paste by position (search empty) · ⌘↩ transfor
 
 `swift run PastaChecks` only covers PastaCore. For app changes, rebuild, relaunch, and check:
 
-- **Capture:** copy something, then inspect `~/Library/Application Support/Pasta/history.json`.
+- **Capture:** copy something, then `sqlite3 ~/Library/Application\ Support/Pasta/history.sqlite "select text from clips order by last_used desc limit 5"`.
 - **Panel:** `open build/$(uname -m)/Pasta.app` while it's running opens the panel (reopen handler); take a screenshot with `screencapture`.
 - **Keystrokes:** synthetic keystrokes from scripts are usually blocked, so ask the user to try keyboard flows and read the `io.github.chnthkksn.pasta` log afterwards.

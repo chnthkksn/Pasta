@@ -1,4 +1,5 @@
 import AppKit
+import PastaCore
 import Combine
 import ServiceManagement
 import SwiftUI

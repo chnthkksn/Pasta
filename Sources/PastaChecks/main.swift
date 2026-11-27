@@ -57,5 +57,125 @@ check(FuzzyMatch.score(query: "foo bar", in: "bar and foo") != nil, "all tokens 
 check(FuzzyMatch.score(query: "foo zzz", in: "bar and foo") == nil, "every token is required")
 check(FuzzyMatch.score(query: "cafe", in: "Café au lait") != nil, "case and diacritic insensitive")
 
+// MARK: - History store (SQLite persistence, dedupe, pruning, migration)
+
+func tempDir() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("pasta-checks-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+func textItem(_ s: String, pinned: Bool = false, ageMinutes: Double = 0) -> ClipItem {
+    let date = Date().addingTimeInterval(-ageMinutes * 60)
+    return ClipItem(kind: .text, text: s, created: date, lastUsed: date, pinned: pinned, contentHash: ClipItem.hash("text", s))
+}
+
+MainActor.assumeIsolated {
+    // Items persist across reopen, newest first, with every field intact.
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        store.add(textItem("first", ageMinutes: 2))
+        store.add(textItem("second", ageMinutes: 1))
+        var rich = textItem("héllo 🍝\nline two")
+        rich.kind = .richText
+        rich.rtf = Data([0x7B, 0x5C, 0x72, 0x74, 0x66, 0x00, 0xFF])
+        rich.sourceBundleID = "com.example.editor"
+        rich.sourceAppName = "Editor"
+        store.add(rich)
+        let files = ClipItem(kind: .files, text: "/tmp/a\n/tmp/b c", filePaths: ["/tmp/a", "/tmp/b c"], contentHash: "files-hash")
+        store.add(files)
+
+        let reopened = HistoryStore(directory: dir)
+        expectEqual(reopened.items.map(\.text).joined(separator: "|"),
+                    store.items.map(\.text).joined(separator: "|"), "reopened store keeps order")
+        let r = reopened.items.first { $0.kind == .richText }
+        check(r?.rtf == rich.rtf, "RTF blob round-trips")
+        check(r?.text == rich.text, "unicode text round-trips")
+        check(r?.sourceAppName == "Editor" && r?.sourceBundleID == "com.example.editor", "source app round-trips")
+        check(reopened.items.first { $0.kind == .files }?.filePaths == ["/tmp/a", "/tmp/b c"], "file paths round-trip")
+        check(abs((r?.created.timeIntervalSince1970 ?? 0) - rich.created.timeIntervalSince1970) < 0.001, "dates round-trip")
+    }
+
+    // Dedupe: bump moves an existing item to the top and persists that order.
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        store.add(textItem("a", ageMinutes: 3))
+        store.add(textItem("b", ageMinutes: 2))
+        store.add(textItem("c", ageMinutes: 1))
+        let bumped = store.bump(hash: ClipItem.hash("text", "a"))
+        check(bumped?.text == "a", "bump returns the existing item")
+        expectEqual(store.items.map(\.text).joined(), "acb", "bump moves item to top")
+        check(store.bump(hash: ClipItem.hash("text", "zzz")) == nil, "bump of unknown content returns nil")
+        check(store.items.count == 3, "bump does not duplicate")
+        expectEqual(HistoryStore(directory: dir).items.map(\.text).joined(), "acb", "bumped order persists")
+    }
+
+    // Pruning keeps pinned items and only counts unpinned ones toward the limit.
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        store.limit = { 2 }
+        store.add(textItem("old-pinned", pinned: true, ageMinutes: 10))
+        for (i, s) in ["u1", "u2", "u3", "u4"].enumerated() { store.add(textItem(s, ageMinutes: Double(5 - i))) }
+        let texts = Set(store.items.map(\.text))
+        check(texts == ["old-pinned", "u4", "u3"], "prune keeps pinned + newest unpinned (got \(texts.sorted()))")
+        check(Set(HistoryStore(directory: dir).items.map(\.text)) == texts, "pruned rows are deleted from disk")
+    }
+
+    // Pin toggling, delete and clear(keepPinned:).
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        store.add(textItem("keep"))
+        store.add(textItem("drop1"))
+        store.add(textItem("drop2"))
+        let keepID = store.items.first { $0.text == "keep" }!.id
+        store.togglePin(keepID)
+        check(HistoryStore(directory: dir).item(id: keepID)?.pinned == true, "pin persists")
+        store.delete(store.items.first { $0.text == "drop1" }!.id)
+        check(HistoryStore(directory: dir).items.count == 2, "delete persists")
+        store.clear(keepPinned: true)
+        expectEqual(HistoryStore(directory: dir).items.map(\.text).joined(), "keep", "clear keeps pinned items")
+        store.togglePin(keepID)
+        store.clear(keepPinned: true)
+        check(HistoryStore(directory: dir).items.isEmpty, "clear removes unpinned items")
+    }
+
+    // Image files are removed when their item is deleted.
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        let name = "test.png"
+        let file = store.imagesDirectory.appendingPathComponent(name)
+        try? Data([1, 2, 3]).write(to: file)
+        store.add(ClipItem(kind: .image, imageFile: name, imageWidth: 10, imageHeight: 20, contentHash: "img"))
+        check(HistoryStore(directory: dir).items.first?.imageWidth == 10, "image metadata persists")
+        store.delete(store.items[0].id)
+        check(!FileManager.default.fileExists(atPath: file.path), "deleting an image removes its file")
+    }
+
+    // Migration from the JSON history used by earlier versions.
+    do {
+        let dir = tempDir()
+        let legacy = [textItem("from-json-newer", ageMinutes: 1), textItem("from-json-older", pinned: true, ageMinutes: 5)]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try? encoder.encode(legacy).write(to: dir.appendingPathComponent("history.json"))
+        let store = HistoryStore(directory: dir)
+        expectEqual(store.items.map(\.text).joined(separator: ","), "from-json-newer,from-json-older", "legacy JSON migrated in order")
+        check(store.items.last?.pinned == true, "legacy pin state migrated")
+        check(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json").path), "legacy file renamed")
+        check(FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json.migrated").path), "legacy backup kept")
+        check(HistoryStore(directory: dir).items.count == 2, "migration runs once")
+    }
+
+    // ClipItem helpers.
+    check(textItem("https://example.com/a?b=1").isLink, "URL detected as link")
+    check(!textItem("see https://example.com").isLink, "sentence with URL is not a link")
+    expectEqual(textItem("\n\n  first line  \nsecond").title, "first line", "title is first non-empty line")
+}
+
 print(failures == 0 ? "✔ \(passed) checks passed" : "✘ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

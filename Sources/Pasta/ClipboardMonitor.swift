@@ -1,4 +1,5 @@
 import AppKit
+import PastaCore
 
 /// Polls the general pasteboard and records new clips into the history store.
 @MainActor

@@ -1,4 +1,5 @@
 import AppKit
+import PastaCore
 import ApplicationServices
 import Carbon.HIToolbox
 import os

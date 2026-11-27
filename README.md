@@ -21,7 +21,7 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
 - **Instant search**: just start typing; fuzzy, typo-tolerant search across your whole history.
 - **Number keys**: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> paste one of your last ten clips instantly.
 - **Preview on demand**: compact list by default; <kbd>space</kbd> opens a preview of text, images and files.
-- **Sequential paste**: <kbd>⌃⌘C</kbd> starts collecting, copy several things, then <kbd>⌃⌘V</kbd> pastes them back in order. Or queue existing clips with <kbd>→</kbd>.
+- **Sequential paste**: <kbd>⌃⌘C</kbd> starts collecting, copy several things, then <kbd>⌃⌘V</kbd> pastes them back in order. Or queue existing clips with <kbd>→</kbd>. The queue survives restarts.
 - **25+ text transforms** with live preview (<kbd>⌘↩</kbd>): plain text, change case, `camelCase`/`snake_case`/`kebab-case`, trim, sort/dedupe lines, URL & Base64 encode/decode, format/minify JSON, strip HTML, Markdown quote, bullets… <kbd>⇧⌘↩</kbd> repeats the last one.
 - **Share** any clip through the macOS share sheet (<kbd>⇧↩</kbd>).
 - **Pins**: keep snippets you reuse forever (<kbd>⌘P</kbd>). Pinned items survive history limits and "Clear History".
@@ -30,7 +30,7 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
   - Ignores passwords and other data marked *concealed* or *transient* (the [nspasteboard.org](http://nspasteboard.org) convention that password managers use).
   - Never records from apps you exclude (password managers excluded by default).
   - One-click pause.
-  - Stored only locally in `~/Library/Application Support/Pasta`. No network access, no telemetry.
+  - Stored only locally in `~/Library/Application Support/Pasta` (a SQLite database plus image files). No network access, no telemetry.
 - **Liquid Glass**: the Quick Paste panel uses macOS 26's glass material, with a translucent blur on older systems.
 - **Light**: native Swift/AppKit/SwiftUI, a ~1.6 MB download, lives quietly in the menu bar.
 - **Customisable**: your own global shortcuts, history size (100 – 5000), launch at login.
@@ -87,7 +87,7 @@ Requires macOS 14+ and Swift 5.10+ (the Xcode Command Line Tools are enough; ful
 ```sh
 git clone https://github.com/chnthkksn/Pasta.git
 cd Pasta
-swift run PastaChecks      # checks for transforms & search
+swift run PastaChecks      # checks for transforms, search & history storage
 ./scripts/build-app.sh     # → build/<arch>/Pasta.app for this Mac
 ./scripts/make-dmg.sh      # → build/Pasta-<version>-<apple-silicon|intel>.dmg
 open build/$(uname -m)/Pasta.app
@@ -102,11 +102,10 @@ Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow 
 ## Project layout
 
 ```
-Sources/PastaCore/     Pure Swift: text transforms + fuzzy search
+Sources/PastaCore/     Model, SQLite history store, text transforms, fuzzy search
 Sources/PastaChecks/   Dependency-free checks for PastaCore
 Sources/Pasta/         The app
   ClipboardMonitor     Watches NSPasteboard, applies privacy rules
-  HistoryStore         JSON + PNG storage, dedupe, pruning
   PanelController      Floating non-activating window + keyboard handling
   PanelView            SwiftUI UI: list, preview, transforms
   AppController        Menu bar item, hotkeys, paste flow, sequential paste

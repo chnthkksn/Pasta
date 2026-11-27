@@ -5,7 +5,11 @@ let package = Package(
     name: "Pasta",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "PastaCore", path: "Sources/PastaCore"),
+        .target(
+            name: "PastaCore",
+            path: "Sources/PastaCore",
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
         .executableTarget(
             name: "Pasta",
             dependencies: ["PastaCore"],

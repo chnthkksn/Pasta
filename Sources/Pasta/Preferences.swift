@@ -1,4 +1,5 @@
 import AppKit
+import PastaCore
 import Carbon.HIToolbox
 
 struct KeyCombo: Codable, Equatable {
