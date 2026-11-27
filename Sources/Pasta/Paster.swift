@@ -70,17 +70,20 @@ enum Paster {
             }
             return
         }
-        let deadline = Date().addingTimeInterval(2)
-        func attempt() {
-            let held = CGEventSource.flagsState(.hidSystemState)
-                .intersection([.maskControl, .maskAlternate, .maskShift])
-            if !held.isEmpty, Date() < deadline {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.015, execute: attempt)
-                return
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            let deadline = Date().addingTimeInterval(2)
+            while modifiersHeld(), Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(15))
             }
             postCommandV()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: attempt)
+    }
+
+    private static func modifiersHeld() -> Bool {
+        !CGEventSource.flagsState(.hidSystemState)
+            .intersection([.maskControl, .maskAlternate, .maskShift])
+            .isEmpty
     }
 
     private static func postCommandV() {
