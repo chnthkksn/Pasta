@@ -6,3 +6,8 @@ xcuserdata/
 DerivedData/
 .DS_Store
 *.dmg
+
+# Signing keys — never commit
+*.p12
+*.pem
+*.p12.password

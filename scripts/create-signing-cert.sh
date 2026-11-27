@@ -3,14 +3,29 @@
 # keychain. Builds signed with it keep a stable identity, so macOS remembers Pasta's
 # Accessibility permission across rebuilds and updates (ad-hoc builds lose it every time).
 #
-# Optional: pass an output path to also export a .p12 (for the CI secrets
-# SIGNING_P12_BASE64 / SIGNING_P12_PASSWORD) so release builds share the same identity.
+# Usage:
+#   ./scripts/create-signing-cert.sh                       create the certificate
+#   ./scripts/create-signing-cert.sh pasta.p12             also export it (for CI secrets
+#                                                          SIGNING_P12_BASE64 / SIGNING_P12_PASSWORD)
+#   ./scripts/create-signing-cert.sh --replace pasta.p12   replace an existing one and export it
+# macOS can't export a single private key from the command line, so exporting an existing
+# certificate means replacing it. After replacing, re-grant Accessibility once.
 set -euo pipefail
 
 NAME="Pasta Self-Signed"
+REPLACE=0
+if [[ "${1:-}" == "--replace" ]]; then REPLACE=1; shift; fi
+
 if security find-identity -p codesigning | grep -q "$NAME"; then
-  echo "\"$NAME\" already exists in your keychain."
-  exit 0
+  if [[ $REPLACE == 0 ]]; then
+    echo "\"$NAME\" already exists in your keychain."
+    [[ $# -ge 1 ]] && echo "To export it, re-run with --replace (creates a fresh one and exports that)."
+    exit 0
+  fi
+  while security find-identity -p codesigning | grep -q "$NAME"; do
+    security delete-identity -c "$NAME" >/dev/null
+  done
+  echo "Removed the old \"$NAME\"."
 fi
 
 WORK="$(mktemp -d)"
@@ -41,5 +56,7 @@ echo "Created \"$NAME\". Rebuild with ./scripts/build-app.sh and it will be used
 
 if [[ $# -ge 1 ]]; then
   cp "$WORK/pasta.p12" "$1"
-  echo "Exported $1 (password: $PASS). Keep both private."
+  printf '%s' "$PASS" > "$1.password"
+  chmod 600 "$1" "$1.password"
+  echo "Exported $1 (password saved in $1.password). Keep both private; they're git-ignored."
 fi
