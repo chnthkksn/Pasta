@@ -9,7 +9,7 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
 
 <p align="center">
   <a href="https://github.com/chnthkksn/Pasta/releases/latest"><b>Download for macOS</b></a> ·
-  macOS 14 Sonoma or later · Apple Silicon & Intel
+  macOS 14 Sonoma or later · separate builds for Apple Silicon and Intel
 </p>
 
 <p align="center"><img src="docs/screenshot.png" width="420" alt="Pasta Quick Paste window listing recent clipboard items"></p>
@@ -31,12 +31,17 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
   - Never records from apps you exclude (password managers excluded by default).
   - One-click pause.
   - Stored only locally in `~/Library/Application Support/Pasta`. No network access, no telemetry.
-- **Light**: native Swift/AppKit/SwiftUI, a ~1.5 MB download, lives quietly in the menu bar.
+- **Liquid Glass**: the Quick Paste panel uses macOS 26's glass material, with a translucent blur on older systems.
+- **Light**: native Swift/AppKit/SwiftUI, a ~1.6 MB download, lives quietly in the menu bar.
 - **Customisable**: your own global shortcuts, history size (100 – 5000), launch at login.
 
 ## Install
 
-1. Download the latest `Pasta-x.y.z.dmg` from [Releases](https://github.com/chnthkksn/Pasta/releases/latest).
+1. Download the latest DMG for your Mac from [Releases](https://github.com/chnthkksn/Pasta/releases/latest):
+   - `Pasta-x.y.z-apple-silicon.dmg` for M-series Macs
+   - `Pasta-x.y.z-intel.dmg` for Intel Macs
+
+   Not sure which you have? Apple menu › About This Mac shows "Chip: Apple M…" or "Processor: Intel…".
 2. Open it and drag **Pasta** to **Applications**.
 3. The first time, **right-click Pasta → Open** (the app is free and not notarized by Apple, so Gatekeeper asks once).
    Or run: `xattr -dr com.apple.quarantine /Applications/Pasta.app`
@@ -81,16 +86,16 @@ Requires macOS 14+ and Swift 5.10+ (the Xcode Command Line Tools are enough; ful
 git clone https://github.com/chnthkksn/Pasta.git
 cd Pasta
 swift run PastaChecks      # checks for transforms & search
-./scripts/build-app.sh     # → build/Pasta.app
-./scripts/make-dmg.sh      # → build/Pasta-<version>.dmg
-open build/Pasta.app
+./scripts/build-app.sh     # → build/<arch>/Pasta.app for this Mac
+./scripts/make-dmg.sh      # → build/Pasta-<version>-<apple-silicon|intel>.dmg
+open build/$(uname -m)/Pasta.app
 ```
 
-`UNIVERSAL=1 ./scripts/build-app.sh` builds an Apple Silicon + Intel binary (needs full Xcode).
+Set `ARCH=arm64` or `ARCH=x86_64` to build for a specific architecture (cross-compiling works with just the Command Line Tools).
 Set `SIGN_IDENTITY="Developer ID Application: …"` to sign with your own certificate.
 `swift scripts/make-icon.swift <dir>` regenerates the icon set.
 
-Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow attaches a universal DMG to the release.
+Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow attaches Apple Silicon and Intel DMGs to the release.
 
 ## Project layout
 

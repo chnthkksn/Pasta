@@ -38,7 +38,6 @@ struct PanelView: View {
             footer
         }
         .frame(minWidth: 420, minHeight: 420)
-        .background(VisualEffectBackground())
         .onAppear { searchFocused = true }
         .onChange(of: model.openToken) { searchFocused = true }
     }
@@ -436,17 +435,6 @@ struct EmptyState: View {
 }
 
 // MARK: - Helpers
-
-struct VisualEffectBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let v = NSVisualEffectView()
-        v.material = .popover
-        v.blendingMode = .behindWindow
-        v.state = .active
-        return v
-    }
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
 
 enum RelativeTime {
     static let formatter: RelativeDateTimeFormatter = {

@@ -11,24 +11,25 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macOS 26 SDK is needed for the Liquid Glass panel (older SDKs fall back to a blur).
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Test
+      - name: Checks
         run: swift run PastaChecks
 
-      - name: Build universal app
+      - name: Build Apple Silicon and Intel apps
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
-          UNIVERSAL=1 ./scripts/build-app.sh
-          ./scripts/make-dmg.sh
+          ARCH=arm64 ./scripts/make-dmg.sh
+          ARCH=x86_64 ./scripts/make-dmg.sh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Pasta-dmg
+          name: Pasta-dmgs
           path: build/*.dmg
 
       - name: Publish release

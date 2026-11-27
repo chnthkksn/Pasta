@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds build/Pasta.app. Set UNIVERSAL=1 for an arm64+x86_64 binary (needs full Xcode).
+# Builds build/<arch>/Pasta.app.
+#   ARCH=arm64   Apple Silicon (default on Apple Silicon Macs)
+#   ARCH=x86_64  Intel
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-$(cat VERSION)}"
 BUILD="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
-APP="build/Pasta.app"
+ARCH="${ARCH:-$(uname -m)}"
+APP="build/$ARCH/Pasta.app"
 
-ARCH_FLAGS=()
-if [[ "${UNIVERSAL:-0}" == "1" ]]; then ARCH_FLAGS=(--arch arm64 --arch x86_64); fi
-
-swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
-BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
+swift build -c release --arch "$ARCH"
+BIN_DIR="$(swift build -c release --arch "$ARCH" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -22,4 +22,4 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # Ad-hoc signature by default; pass SIGN_IDENTITY="Developer ID Application: ..." for a real one.
 codesign --force --options runtime --timestamp=none --sign "${SIGN_IDENTITY:--}" "$APP"
-echo "Built $APP ($VERSION, build $BUILD)"
+echo "Built $APP ($VERSION, build $BUILD, $(lipo -archs "$APP/Contents/MacOS/Pasta"))"

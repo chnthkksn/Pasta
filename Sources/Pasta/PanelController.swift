@@ -22,12 +22,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.model = model
         panel = PastaPanel(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
-            styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel, .resizable],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
         super.init()
 
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
@@ -50,8 +48,40 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func install(actions: PanelActions, stack: PasteStack) {
         self.actions = actions
-        let view = PanelView(model: model, stack: stack, actions: actions)
-        panel.contentView = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: PanelView(model: model, stack: stack, actions: actions))
+        panel.contentView = Self.makeGlassContainer(around: hosting)
+    }
+
+    static let cornerRadius: CGFloat = 18
+
+    /// Liquid Glass on macOS 26+, translucent HUD blur on older systems.
+    private static func makeGlassContainer(around content: NSView) -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = cornerRadius
+            glass.contentView = content
+            return glass
+        }
+        #endif
+        let blur = NSVisualEffectView()
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.wantsLayer = true
+        blur.layer?.cornerRadius = cornerRadius
+        blur.layer?.cornerCurve = .continuous
+        blur.layer?.masksToBounds = true
+        content.translatesAutoresizingMaskIntoConstraints = false
+        blur.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: blur.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: blur.trailingAnchor),
+            content.topAnchor.constraint(equalTo: blur.topAnchor),
+            content.bottomAnchor.constraint(equalTo: blur.bottomAnchor),
+        ])
+        return blur
     }
 
     var isVisible: Bool { panel.isVisible }
