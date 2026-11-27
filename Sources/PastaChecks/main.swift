@@ -143,6 +143,20 @@ MainActor.assumeIsolated {
         check(HistoryStore(directory: dir).items.isEmpty, "clear removes unpinned items")
     }
 
+    // Deleted text doesn't linger in the database files (secure_delete + WAL truncation).
+    do {
+        let dir = tempDir()
+        let store = HistoryStore(directory: dir)
+        let secret = "SECRET-\(UUID().uuidString)"
+        store.add(textItem(secret))
+        store.add(textItem("harmless"))
+        store.delete(store.items.first { $0.text == secret }!.id)
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        let leaked = files.filter { $0.lastPathComponent.hasPrefix("history.sqlite") }
+            .contains { (try? Data(contentsOf: $0))?.range(of: Data(secret.utf8)) != nil }
+        check(!leaked, "deleted clip text is not left in database files")
+    }
+
     // Image files are removed when their item is deleted.
     do {
         let dir = tempDir()
@@ -166,8 +180,8 @@ MainActor.assumeIsolated {
         let store = HistoryStore(directory: dir)
         expectEqual(store.items.map(\.text).joined(separator: ","), "from-json-newer,from-json-older", "legacy JSON migrated in order")
         check(store.items.last?.pinned == true, "legacy pin state migrated")
-        check(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json").path), "legacy file renamed")
-        check(FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json.migrated").path), "legacy backup kept")
+        check(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json").path), "legacy file deleted after import")
+        check(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("history.json.migrated").path), "no backup copy left behind")
         check(HistoryStore(directory: dir).items.count == 2, "migration runs once")
     }
 

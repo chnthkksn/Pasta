@@ -18,6 +18,8 @@ public final class ClipDatabase {
         }
         try exec("PRAGMA journal_mode=WAL")
         try exec("PRAGMA synchronous=NORMAL")
+        // Clipboards hold sensitive data: overwrite deleted content instead of leaving it in free pages.
+        try exec("PRAGMA secure_delete=ON")
         try exec("""
             CREATE TABLE IF NOT EXISTS clips (
                 id TEXT PRIMARY KEY,
@@ -99,6 +101,8 @@ public final class ClipDatabase {
         try transaction {
             for id in ids { try run("DELETE FROM clips WHERE id = ?", [id.uuidString]) }
         }
+        // Flush and truncate the write-ahead log so deleted content doesn't linger in it.
+        try exec("PRAGMA wal_checkpoint(TRUNCATE)")
     }
 
     public func transaction(_ body: () throws -> Void) throws {

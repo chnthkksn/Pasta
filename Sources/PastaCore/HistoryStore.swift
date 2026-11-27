@@ -121,8 +121,13 @@ public final class HistoryStore: ObservableObject {
         if let url = imageURL(for: item) { try? FileManager.default.removeItem(at: url) }
     }
 
-    /// One-time import of the JSON history used by Pasta 0.2.x and earlier.
+    /// One-time import of the JSON history used by Pasta 0.2.x and earlier. The JSON file is
+    /// deleted once every item is confirmed in the database, so no stale copy of clipboard
+    /// contents (including items later deleted) is left behind.
     private func migrateLegacyJSON() {
+        // A backup left by Pasta 0.3.0; remove it for the same reason.
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("history.json.migrated"))
+
         let legacy = directory.appendingPathComponent("history.json")
         guard let db, FileManager.default.fileExists(atPath: legacy.path) else { return }
         do {
@@ -130,9 +135,12 @@ public final class HistoryStore: ObservableObject {
             decoder.dateDecodingStrategy = .iso8601
             let old = try decoder.decode([ClipItem].self, from: Data(contentsOf: legacy))
             try db.transaction { for item in old { try db.upsert(item) } }
-            let done = directory.appendingPathComponent("history.json.migrated")
-            try? FileManager.default.removeItem(at: done)
-            try FileManager.default.moveItem(at: legacy, to: done)
+            let stored = Set(db.loadAll().map(\.id))
+            guard old.allSatisfy({ stored.contains($0.id) }) else {
+                storeLog.error("Legacy migration incomplete; keeping history.json")
+                return
+            }
+            try FileManager.default.removeItem(at: legacy)
             storeLog.info("Migrated \(old.count) items from history.json")
         } catch {
             storeLog.error("Legacy history migration failed: \(String(describing: error), privacy: .public)")
