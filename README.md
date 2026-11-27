@@ -12,6 +12,17 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
   macOS 14 Sonoma or later · separate builds for Apple Silicon and Intel
 </p>
 
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="#project-layout">Project layout</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="#license">License</a>
+</p>
+
 <p align="center"><img src="docs/screenshot.png" width="420" alt="Pasta Quick Paste window listing recent clipboard items"></p>
 
 ## Features
