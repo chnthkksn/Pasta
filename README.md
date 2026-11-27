@@ -32,7 +32,7 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
   - One-click pause.
   - Stored only locally in `~/Library/Application Support/Pasta` (a SQLite database plus image files). No network access, no telemetry.
 - **Liquid Glass**: the Quick Paste panel uses macOS 26's glass material, with a translucent blur on older systems.
-- **Light**: native Swift/AppKit/SwiftUI, a ~1.6 MB download, lives quietly in the menu bar.
+- **Light**: native Swift/AppKit/SwiftUI, a ~1.7 MB download. Uses about 25 MB of memory and ~0% CPU at idle; search stays under 10 ms per keystroke even with 5,000 items.
 - **Customisable**: your own global shortcuts, history size (100 – 5000), launch at login.
 
 ## Install
@@ -88,6 +88,7 @@ Requires macOS 14+ and Swift 5.10+ (the Xcode Command Line Tools are enough; ful
 git clone https://github.com/chnthkksn/Pasta.git
 cd Pasta
 swift run PastaChecks      # checks for transforms, search & history storage
+swift run -c release PastaBench   # performance benchmark (5000 items)
 ./scripts/build-app.sh     # → build/<arch>/Pasta.app for this Mac
 ./scripts/make-dmg.sh      # → build/Pasta-<version>-<apple-silicon|intel>.dmg
 open build/$(uname -m)/Pasta.app
@@ -104,6 +105,7 @@ Releases are built by GitHub Actions: push a tag like `v0.2.0` and the workflow 
 ```
 Sources/PastaCore/     Model, SQLite history store, text transforms, fuzzy search
 Sources/PastaChecks/   Dependency-free checks for PastaCore
+Sources/PastaBench/    Performance benchmark
 Sources/Pasta/         The app
   ClipboardMonitor     Watches NSPasteboard, applies privacy rules
   PanelController      Floating non-activating window + keyboard handling

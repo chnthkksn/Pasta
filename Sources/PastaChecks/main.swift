@@ -57,6 +57,23 @@ check(FuzzyMatch.score(query: "foo bar", in: "bar and foo") != nil, "all tokens 
 check(FuzzyMatch.score(query: "foo zzz", in: "bar and foo") == nil, "every token is required")
 check(FuzzyMatch.score(query: "cafe", in: "Café au lait") != nil, "case and diacritic insensitive")
 
+// Search speed guard: 5000 prepared clips must stay fast to search (catches accidental
+// re-folding per keystroke or other quadratic work). Generous limit for debug builds / CI.
+do {
+    let texts = (0..<5000).map { i in String(repeating: "line \(i) of some copied text ", count: i % 50 == 0 ? 400 : 6) }
+    let prepared = texts.map(FuzzyMatch.prepare)
+    let start = Date()
+    var hits = 0
+    for q in ["line 42", "text", "zzz", "copied 99", "l", "of some"] {
+        let query = FuzzyMatch.Query(q)
+        hits += prepared.compactMap { FuzzyMatch.score(query, prepared: $0) }.count
+    }
+    let perQuery = -start.timeIntervalSinceNow * 1000 / 6
+    print(String(format: "  search: %.1f ms per query over 5000 clips (debug build)", perQuery))
+    check(perQuery < 120, "search over 5000 clips stays fast (\(Int(perQuery)) ms per query)")
+    check(hits > 0, "search benchmark found matches")
+}
+
 // MARK: - History store (SQLite persistence, dedupe, pruning, migration)
 
 func tempDir() -> URL {

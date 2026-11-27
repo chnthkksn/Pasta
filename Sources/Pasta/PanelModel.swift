@@ -35,6 +35,8 @@ final class PanelModel: ObservableObject {
     let stack: PasteStack
     let transforms = TextTransforms.all
     private var bag = Set<AnyCancellable>()
+    /// Search-ready (folded) text per clip. Clip text never changes, so entries stay valid.
+    private var searchCache: [UUID: String] = [:]
 
     init(store: HistoryStore, stack: PasteStack) {
         self.store = store
@@ -93,18 +95,29 @@ final class PanelModel: ObservableObject {
         return min(max(value, 0), count - 1)
     }
 
+    private func searchText(for item: ClipItem) -> String {
+        if let hit = searchCache[item.id] { return hit }
+        // Text first (trimmed to the searchable length), then the source app name.
+        let prepared = FuzzyMatch.prepare(item.text) + " " + FuzzyMatch.prepare(item.sourceAppName ?? "")
+        searchCache[item.id] = prepared
+        return prepared
+    }
+
     private func recompute(items: [ClipItem], query: String, filter: Filter) {
         let previousID = selected?.id
         let filtered = items.filter(filter.includes)
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let q = FuzzyMatch.Query(query)
         if q.isEmpty {
             results = filtered
         } else {
+            if searchCache.count > items.count * 2 {
+                let live = Set(items.map(\.id))
+                searchCache = searchCache.filter { live.contains($0.key) }
+            }
             results = filtered
                 .enumerated()
                 .compactMap { offset, item -> (Int, Int, ClipItem)? in
-                    let haystack = (item.sourceAppName ?? "") + " " + item.text.prefix(20_000)
-                    guard let score = FuzzyMatch.score(query: q, in: haystack) else { return nil }
+                    guard let score = FuzzyMatch.score(q, prepared: searchText(for: item)) else { return nil }
                     return (score, offset, item)
                 }
                 .sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }

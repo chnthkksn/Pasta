@@ -16,6 +16,11 @@ let package = Package(
             path: "Sources/Pasta"
         ),
         .executableTarget(
+            name: "PastaBench",
+            dependencies: ["PastaCore"],
+            path: "Sources/PastaBench"
+        ),
+        .executableTarget(
             name: "PastaChecks",
             dependencies: ["PastaCore"],
             path: "Sources/PastaChecks"

@@ -8,7 +8,8 @@ sequential paste queue.
 
 ```sh
 swift build                          # debug build
-swift run PastaChecks                # checks for PastaCore (transforms, search, history store); run before committing
+swift run PastaChecks                # checks for PastaCore (transforms, search, history store, search speed); run before committing
+swift run -c release PastaBench      # performance numbers for 5000 items (or: PastaBench 1000); uses a temp dir
 ./scripts/build-app.sh               # release app → build/<arch>/Pasta.app (ARCH=arm64|x86_64)
 ./scripts/make-dmg.sh                # → build/Pasta-<version>-<apple-silicon|intel>.dmg
 open build/$(uname -m)/Pasta.app     # run it (pkill -x Pasta first to restart)
@@ -38,6 +39,7 @@ Sources/PastaCore/      No AppKit; covered by PastaChecks
                         SQLite; dedupe by contentHash, pruning keeps pinned items; migrates old history.json
   TextTransforms, FuzzyMatch
 Sources/PastaChecks/    Executable of assertions against PastaCore (store checks use temp directories)
+Sources/PastaBench/     Release-mode benchmark: save, load, dedupe, search, DB size, memory
 Sources/Pasta/
   main.swift            NSApplication bootstrap, AppDelegate (accessory / menu bar app)
   AppController         Owns everything: status item menu, global hotkeys, paste flow, queue, share
@@ -57,6 +59,11 @@ Key behaviours to preserve:
 - The panel is **non-activating**, so the previous app stays frontmost and a synthetic ⌘V lands there. Don't activate the app when showing the panel.
 - After Pasta writes to the pasteboard, call `monitor.ignoreCurrentContents()` so its own write isn't recorded.
 - `Paster.sendPasteKeystroke` waits for ⌃⌥⇧ to be released before posting ⌘V. Without that, a hotkey like ⌃⌘V turns the paste into ⌃⌘V.
+- Search must stay cheap per keystroke: `PanelModel` caches `FuzzyMatch.prepare(...)` per clip ID, and
+  `FuzzyMatch.score(_:prepared:)` must not re-fold text. PastaChecks enforces a time limit; run PastaBench
+  before and after touching search or storage.
+- Clipboard polling is adaptive (0.35 s while copying, 0.75 s after 20 s idle, coalesced, stopped while
+  displays sleep). Keep it that way; it is the only work Pasta does constantly.
 - Keyboard shortcuts live in `PanelController.handle(_:)`. When you change one, also update the footer hints (`PanelView`), the shortcut list in `SettingsView`, and the README table.
 
 ## Default shortcuts
