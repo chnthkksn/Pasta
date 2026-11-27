@@ -11,3 +11,5 @@ DerivedData/
 *.p12
 *.pem
 *.p12.password
+build-benchmark.md
+notes.md

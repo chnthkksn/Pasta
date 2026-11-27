@@ -35,6 +35,25 @@ Everything you copy, one shortcut away. No subscription, no account, no cloud. Y
 - **Light**: native Swift/AppKit/SwiftUI, a ~1.7 MB download. Uses about 25 MB of memory and ~0% CPU at idle; search stays under 10 ms per keystroke even with 5,000 items.
 - **Customisable**: your own global shortcuts, history size (100 – 5000), launch at login.
 
+## Performance
+
+Pasta is built to be invisible until you need it. Measured on an Apple Silicon Mac:
+
+| | |
+|---|---|
+| Memory at idle | ~25 MB |
+| CPU at idle | ~0% (clipboard check slows to every 0.75 s when idle, pauses while the display sleeps) |
+| App download | ~1.7 MB |
+| Search per keystroke, 5,000 items | ~10 ms |
+| Saving a copied item | ~0.4 ms |
+| Loading 5,000 items at launch | ~10 ms |
+| Disk space, 5,000 text items | ~3.4 MB |
+
+Every build runs the benchmark on GitHub Actions; the results are on each
+[workflow run's summary](https://github.com/chnthkksn/Pasta/actions/workflows/build.yml) and in the
+[release notes](https://github.com/chnthkksn/Pasta/releases/latest). Run it yourself with
+`swift run -c release PastaBench`.
+
 ## Install
 
 1. Download the latest DMG for your Mac from [Releases](https://github.com/chnthkksn/Pasta/releases/latest):

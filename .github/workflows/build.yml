@@ -39,6 +39,12 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/pasta.p12"
 
+      - name: Benchmark
+        run: |
+          swift build -c release --product PastaBench
+          "$(swift build -c release --show-bin-path)/PastaBench" --markdown | tee build-benchmark.md
+          cat build-benchmark.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build Apple Silicon and Intel apps
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
@@ -57,3 +63,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" build/*.dmg --title "Pasta $GITHUB_REF_NAME" --generate-notes \
             || gh release upload "$GITHUB_REF_NAME" build/*.dmg --clobber
+          # Append the benchmark table to the release notes.
+          { gh release view "$GITHUB_REF_NAME" --json body -q .body; echo; cat build-benchmark.md; } > notes.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md

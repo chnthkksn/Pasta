@@ -1,11 +1,15 @@
 // Performance benchmark for PastaCore. Run in release mode:
-//   swift run -c release PastaBench            (default 5000 items)
+//   swift run -c release PastaBench                 (default 5000 items)
 //   swift run -c release PastaBench 1000
+//   swift run -c release PastaBench --markdown      (table for CI summaries / release notes)
 // Uses a temporary directory; your real history is never touched.
 import Foundation
 import PastaCore
 
-let count = CommandLine.arguments.dropFirst().first.flatMap(Int.init) ?? 5000
+let args = CommandLine.arguments.dropFirst()
+let markdown = args.contains("--markdown")
+let count = args.compactMap(Int.init).first ?? 5000
+var rows: [(String, String)] = []
 
 func ms(since start: Date) -> Double { -start.timeIntervalSinceNow * 1000 }
 
@@ -21,7 +25,8 @@ func residentMB() -> Double {
 }
 
 func row(_ name: String, _ value: String) {
-    print(name.padding(toLength: 34, withPad: " ", startingAt: 0) + value)
+    rows.append((name, value))
+    if !markdown { print(name.padding(toLength: 34, withPad: " ", startingAt: 0) + value) }
 }
 
 MainActor.assumeIsolated {
@@ -33,7 +38,7 @@ MainActor.assumeIsolated {
         String(repeating: "line \(i) of some copied text ", count: i % 50 == 0 ? 400 : 6)
     }
 
-    print("PastaBench: \(count) items\n")
+    if !markdown { print("PastaBench: \(count) items\n") }
 
     let store = HistoryStore(directory: dir)
     store.limit = { count }
@@ -71,4 +76,17 @@ MainActor.assumeIsolated {
     row("Database size", "\(dbBytes / 1024) KB")
     row("Process memory (resident)", String(format: "%.0f MB", residentMB()))
     _ = hits
+}
+
+if markdown {
+    var machine = utsname()
+    uname(&machine)
+    let arch = withUnsafeBytes(of: &machine.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    let os = ProcessInfo.processInfo.operatingSystemVersion
+    print("### Performance (\(count) clipboard items)\n")
+    print("| Operation | Result |")
+    print("|---|---|")
+    for (name, value) in rows { print("| \(name) | \(value) |") }
+    print("\n<sub>PastaBench, release build, \(arch), macOS \(os.majorVersion).\(os.minorVersion). " +
+          "Run it yourself: `swift run -c release PastaBench`</sub>")
 }
