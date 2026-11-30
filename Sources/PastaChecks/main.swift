@@ -223,6 +223,7 @@ MainActor.assumeIsolated {
     // ClipItem helpers.
     check(textItem("https://example.com/a?b=1").isLink, "URL detected as link")
     check(!textItem("see https://example.com").isLink, "sentence with URL is not a link")
+    check(!textItem("https://example.com/" + String(repeating: "a", count: 5000)).isLink, "huge clip is not a link")
     expectEqual(textItem("\n\n  first line  \nsecond").title, "first line", "title is first non-empty line")
 }
 
