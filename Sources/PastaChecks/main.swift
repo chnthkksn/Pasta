@@ -74,6 +74,16 @@ do {
     check(hits > 0, "search benchmark found matches")
 }
 
+// Privacy: concealed copies and copies from excluded apps are never recorded.
+check(CaptureRule.shouldSkip(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"], sourceBundleID: nil,
+                             ignoreConcealed: true, excludedBundleIDs: []), "concealed copy is skipped")
+check(!CaptureRule.shouldSkip(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"], sourceBundleID: nil,
+                              ignoreConcealed: false, excludedBundleIDs: []), "concealed copy kept when the setting is off")
+check(CaptureRule.shouldSkip(types: ["public.utf8-plain-text"], sourceBundleID: "com.example.vault",
+                             ignoreConcealed: true, excludedBundleIDs: ["com.example.vault"]), "copy from excluded app is skipped")
+check(!CaptureRule.shouldSkip(types: ["public.utf8-plain-text"], sourceBundleID: "com.example.editor",
+                              ignoreConcealed: true, excludedBundleIDs: ["com.example.vault"]), "normal copy is recorded")
+
 // MARK: - History store (SQLite persistence, dedupe, pruning, migration)
 
 func tempDir() -> URL {
