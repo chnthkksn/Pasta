@@ -8,6 +8,8 @@ final class ClipboardMonitor {
     private let prefs: Preferences
     private var timer: Timer?
     private var lastChangeCount: Int
+    /// The app in front, updated only after a pending copy has been credited to the app being left.
+    private var front = NSWorkspace.shared.frontmostApplication
     var onCapture: ((ClipItem) -> Void)?
 
     /// Pasteboard markers defined at nspasteboard.org plus a few legacy vendor-specific
@@ -52,6 +54,16 @@ final class ClipboardMonitor {
             },
             center.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.resume() }
+            },
+            // A copy made just before switching apps belongs to the app being left, so check
+            // the pasteboard before recording the new front app (excluded apps rely on this).
+            center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.poll() { self.lastChange = Date() }
+                    self.front = app
+                }
             },
         ]
     }
@@ -108,7 +120,6 @@ final class ClipboardMonitor {
         let raw = Set(types.map(\.rawValue))
         if prefs.ignoreConcealed, !raw.isDisjoint(with: Self.privacyMarkers) { return true }
 
-        let front = NSWorkspace.shared.frontmostApplication
         if let bid = front?.bundleIdentifier, prefs.excludedBundleIDs.contains(bid) { return true }
 
         // Background agents (e.g. system permission prompts) aren't meaningful sources.
