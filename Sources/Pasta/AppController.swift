@@ -28,7 +28,6 @@ final class AppController: NSObject, NSMenuDelegate {
         monitor.onCapture = { [weak self] item in
             guard let self, self.stack.isCollecting else { return }
             self.stack.push(item.id)
-            self.updateStatusIcon()
         }
         monitor.start()
 
@@ -52,13 +51,8 @@ final class AppController: NSObject, NSMenuDelegate {
         setUpStatusItem()
         registerHotKeys()
 
-        prefs.$openHotKey.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.registerHotKeys() }
-        }.store(in: &bag)
-        prefs.$pasteNextHotKey.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.registerHotKeys() }
-        }.store(in: &bag)
-        prefs.$toggleQueueHotKey.dropFirst().sink { [weak self] _ in
+        Publishers.Merge3(prefs.$openHotKey.dropFirst(), prefs.$pasteNextHotKey.dropFirst(),
+                          prefs.$toggleQueueHotKey.dropFirst()).sink { [weak self] _ in
             DispatchQueue.main.async { self?.registerHotKeys() }
         }.store(in: &bag)
         stack.$isCollecting.sink { [weak self] _ in
@@ -253,14 +247,12 @@ final class AppController: NSObject, NSMenuDelegate {
 
     @objc private func toggleStack() {
         stack.isCollecting.toggle()
-        updateStatusIcon()
     }
 
     @objc private func pasteNext() { pasteNextFromStack() }
 
     @objc private func clearStack() {
         stack.clear()
-        updateStatusIcon()
     }
 
     @objc private func togglePause() { prefs.paused.toggle() }
