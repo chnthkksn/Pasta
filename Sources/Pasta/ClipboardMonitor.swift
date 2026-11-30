@@ -145,20 +145,26 @@ final class ClipboardMonitor {
         }
 
         // 3. Images.
-        if prefs.captureImages, let data = pb.data(forType: .png) ?? pb.data(forType: .tiff),
-           data.count <= Self.maxImageBytes {
+        guard prefs.captureImages else { return nil }
+        let pngData = pb.data(forType: .png)
+        if let data = pngData ?? pb.data(forType: .tiff), data.count <= Self.maxImageBytes {
             let hash = ClipItem.hash(data: data)
             if let existing = store.bump(hash: hash) { return existing }
-            guard let rep = NSBitmapImageRep(data: data),
-                  let png = rep.representation(using: .png, properties: [:]) else { return nil }
+            // Read the size from the header; only non-PNG data is decoded and re-encoded.
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = props[kCGImagePropertyPixelWidth] as? Int,
+                  let height = props[kCGImagePropertyPixelHeight] as? Int,
+                  let png = pngData != nil ? data : NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+            else { return nil }
             let name = UUID().uuidString + ".png"
             do {
                 try png.write(to: store.imagesDirectory.appendingPathComponent(name), options: .atomic)
             } catch {
                 return nil
             }
-            return finish(ClipItem(kind: .image, imageFile: name, imageWidth: rep.pixelsWide,
-                                   imageHeight: rep.pixelsHigh, contentHash: hash))
+            return finish(ClipItem(kind: .image, imageFile: name, imageWidth: width,
+                                   imageHeight: height, contentHash: hash))
         }
         return nil
     }
