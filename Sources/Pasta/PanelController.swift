@@ -203,12 +203,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         switch chars {
         case "p":
             if let item = model.selected { actions.togglePin(item) }
-        case "t":
-            if let item = model.selected, item.isTextual { model.enterTransformMode() } else { NSSound.beep() }
-        case "s":
-            if let item = model.selected { actions.addToStack(item) }
-        case "y":
-            model.showPreview.toggle()
         case ",":
             actions.openSettings()
         case "w":
