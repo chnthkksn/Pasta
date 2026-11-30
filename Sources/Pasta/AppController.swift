@@ -20,7 +20,10 @@ final class AppController: NSObject, NSMenuDelegate {
     func start() {
         store.limit = { [prefs] in prefs.historyLimit }
         store.prune()
-        stack.prune(keeping: Set(store.items.map(\.id)))
+        // Drop queued IDs whenever their items leave history (delete, clear, history limit).
+        store.$items.sink { [weak self] items in
+            self?.stack.prune(keeping: Set(items.map(\.id)))
+        }.store(in: &bag)
 
         monitor.onCapture = { [weak self] item in
             guard let self, self.stack.isCollecting else { return }
