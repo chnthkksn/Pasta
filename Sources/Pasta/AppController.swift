@@ -9,7 +9,7 @@ final class AppController: NSObject, NSMenuDelegate {
     let stack = PasteStack()
     private(set) lazy var monitor = ClipboardMonitor(store: store, prefs: prefs)
     private(set) lazy var panelModel = PanelModel(store: store, stack: stack)
-    private(set) lazy var panel = PanelController(model: panelModel, stack: stack)
+    private(set) lazy var panel = PanelController(model: panelModel)
     private lazy var settings = SettingsWindowController(controller: self)
 
     private var statusItem: NSStatusItem!
@@ -81,8 +81,6 @@ final class AppController: NSObject, NSMenuDelegate {
             showAccessibilityIntro()
         }
     }
-
-    func stop() {}
 
     // MARK: Pasting
 
@@ -180,7 +178,7 @@ final class AppController: NSObject, NSMenuDelegate {
         let open = NSMenuItem(title: "Quick Paste", action: #selector(openPanel), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
-        if let shortcut = NSMenuItem.shortcutLabel(prefs.openHotKey.display) { open.title += "    \(shortcut)" }
+        if !prefs.openHotKey.display.isEmpty { open.title += "    \(prefs.openHotKey.display)" }
         menu.addItem(.separator())
 
         let recent = store.items.prefix(10)
@@ -254,7 +252,7 @@ final class AppController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleStack() {
-        stack.toggleCollecting()
+        stack.isCollecting.toggle()
         updateStatusIcon()
     }
 
@@ -322,8 +320,4 @@ final class AppController: NSObject, NSMenuDelegate {
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn { Paster.requestAccessibility() }
     }
-}
-
-extension NSMenuItem {
-    static func shortcutLabel(_ s: String) -> String? { s.isEmpty ? nil : s }
 }

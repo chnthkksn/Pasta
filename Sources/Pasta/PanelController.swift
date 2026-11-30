@@ -18,7 +18,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var bag = Set<AnyCancellable>()
     var actions: PanelActions!
 
-    init(model: PanelModel, stack: PasteStack) {
+    init(model: PanelModel) {
         self.model = model
         panel = PastaPanel(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
@@ -38,7 +38,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].forEach {
             panel.standardWindowButton($0)?.isHidden = true
         }
-        _ = stack
         model.$showPreview.combineLatest(model.$transformMode)
             .dropFirst()
             .receive(on: DispatchQueue.main)

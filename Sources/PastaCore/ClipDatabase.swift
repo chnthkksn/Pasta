@@ -68,12 +68,6 @@ public final class ClipDatabase {
         return items
     }
 
-    public var count: Int {
-        var n = 0
-        try? query("SELECT COUNT(*) FROM clips") { n = Int(sqlite3_column_int64($0, 0)) }
-        return n
-    }
-
     // MARK: Writes
 
     public func upsert(_ item: ClipItem) throws {

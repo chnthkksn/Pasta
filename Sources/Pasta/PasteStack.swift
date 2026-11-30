@@ -19,11 +19,6 @@ final class PasteStack: ObservableObject {
         isCollecting = defaults.bool(forKey: Keys.collecting)
     }
 
-    /// Starts or stops collecting new copies. Items already queued are kept.
-    func toggleCollecting() {
-        isCollecting.toggle()
-    }
-
     /// Adds an item to the end of the queue. Copies made while collecting may repeat
     /// (you might paste the same thing twice); `allowDuplicate: false` is used for → in the panel.
     @discardableResult
@@ -36,8 +31,6 @@ final class PasteStack: ObservableObject {
     func remove(_ id: UUID) {
         if let idx = queue.lastIndex(of: id) { queue.remove(at: idx) }
     }
-
-    func contains(_ id: UUID) -> Bool { queue.contains(id) }
 
     func popNext() -> UUID? {
         queue.isEmpty ? nil : queue.removeFirst()
