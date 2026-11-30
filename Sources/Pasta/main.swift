@@ -11,10 +11,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        controller?.stop()
-    }
-
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         controller?.panel.show()
         return false

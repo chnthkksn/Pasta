@@ -45,9 +45,10 @@ public struct ClipItem: Codable, Identifiable, Equatable, Sendable {
     public var isTextual: Bool { kind == .text || kind == .richText }
 
     public var isLink: Bool {
-        guard isTextual else { return false }
+        // Size check first: it's O(1), while trimming and scanning a multi-MB clip runs per keystroke.
+        guard isTextual, text.utf8.count < 4096 else { return false }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.contains(where: { $0.isWhitespace }), t.count < 4096,
+        guard !t.contains(where: { $0.isWhitespace }),
               let url = URL(string: t), let scheme = url.scheme?.lowercased() else { return false }
         return ["http", "https", "ftp", "mailto"].contains(scheme)
     }

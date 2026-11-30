@@ -9,7 +9,7 @@ final class AppController: NSObject, NSMenuDelegate {
     let stack = PasteStack()
     private(set) lazy var monitor = ClipboardMonitor(store: store, prefs: prefs)
     private(set) lazy var panelModel = PanelModel(store: store, stack: stack)
-    private(set) lazy var panel = PanelController(model: panelModel, stack: stack)
+    private(set) lazy var panel = PanelController(model: panelModel)
     private lazy var settings = SettingsWindowController(controller: self)
 
     private var statusItem: NSStatusItem!
@@ -20,12 +20,14 @@ final class AppController: NSObject, NSMenuDelegate {
     func start() {
         store.limit = { [prefs] in prefs.historyLimit }
         store.prune()
-        stack.prune(keeping: Set(store.items.map(\.id)))
+        // Drop queued IDs whenever their items leave history (delete, clear, history limit).
+        store.$items.sink { [weak self] items in
+            self?.stack.prune(keeping: Set(items.map(\.id)))
+        }.store(in: &bag)
 
         monitor.onCapture = { [weak self] item in
             guard let self, self.stack.isCollecting else { return }
             self.stack.push(item.id)
-            self.updateStatusIcon()
         }
         monitor.start()
 
@@ -49,13 +51,8 @@ final class AppController: NSObject, NSMenuDelegate {
         setUpStatusItem()
         registerHotKeys()
 
-        prefs.$openHotKey.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.registerHotKeys() }
-        }.store(in: &bag)
-        prefs.$pasteNextHotKey.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.registerHotKeys() }
-        }.store(in: &bag)
-        prefs.$toggleQueueHotKey.dropFirst().sink { [weak self] _ in
+        Publishers.Merge3(prefs.$openHotKey.dropFirst(), prefs.$pasteNextHotKey.dropFirst(),
+                          prefs.$toggleQueueHotKey.dropFirst()).sink { [weak self] _ in
             DispatchQueue.main.async { self?.registerHotKeys() }
         }.store(in: &bag)
         stack.$isCollecting.sink { [weak self] _ in
@@ -71,19 +68,19 @@ final class AppController: NSObject, NSMenuDelegate {
             DispatchQueue.main.async { self?.updateStatusIcon() }
         }.store(in: &bag)
 
+        if let error = store.storageError { showStorageError(error) }
+
         if prefs.pasteOnSelect, !Paster.isTrusted, !prefs.didPromptAccessibility {
             prefs.didPromptAccessibility = true
             showAccessibilityIntro()
         }
     }
 
-    func stop() {}
-
     // MARK: Pasting
 
     func paste(_ item: ClipItem, plainText: Bool, autoPaste: Bool? = nil) {
         panel.hide()
-        Paster.write(item, plainText: plainText, store: store)
+        guard Paster.write(item, plainText: plainText, store: store) else { NSSound.beep(); return }
         monitor.ignoreCurrentContents()
         store.touch(item.id)
         if autoPaste ?? prefs.pasteOnSelect { Paster.sendPasteKeystroke() }
@@ -175,7 +172,7 @@ final class AppController: NSObject, NSMenuDelegate {
         let open = NSMenuItem(title: "Quick Paste", action: #selector(openPanel), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
-        if let shortcut = NSMenuItem.shortcutLabel(prefs.openHotKey.display) { open.title += "    \(shortcut)" }
+        if !prefs.openHotKey.display.isEmpty { open.title += "    \(prefs.openHotKey.display)" }
         menu.addItem(.separator())
 
         let recent = store.items.prefix(10)
@@ -249,15 +246,13 @@ final class AppController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleStack() {
-        stack.toggleCollecting()
-        updateStatusIcon()
+        stack.isCollecting.toggle()
     }
 
     @objc private func pasteNext() { pasteNextFromStack() }
 
     @objc private func clearStack() {
         stack.clear()
-        updateStatusIcon()
     }
 
     @objc private func togglePause() { prefs.paused.toggle() }
@@ -287,6 +282,22 @@ final class AppController: NSObject, NSMenuDelegate {
         ])
     }
 
+    private func showStorageError(_ error: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Pasta can't save your clipboard history"
+        alert.informativeText = """
+        The history file in \(store.directory.path) couldn't be opened or read, so new copies \
+        will be lost when Pasta quits.
+
+        \(error)
+        """
+        alert.addButton(withTitle: "Show in Finder")
+        alert.addButton(withTitle: "OK")
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(store.directory) }
+    }
+
     private func showAccessibilityIntro() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
@@ -301,8 +312,4 @@ final class AppController: NSObject, NSMenuDelegate {
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn { Paster.requestAccessibility() }
     }
-}
-
-extension NSMenuItem {
-    static func shortcutLabel(_ s: String) -> String? { s.isEmpty ? nil : s }
 }

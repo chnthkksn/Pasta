@@ -74,6 +74,16 @@ do {
     check(hits > 0, "search benchmark found matches")
 }
 
+// Privacy: concealed copies and copies from excluded apps are never recorded.
+check(CaptureRule.shouldSkip(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"], sourceBundleID: nil,
+                             ignoreConcealed: true, excludedBundleIDs: []), "concealed copy is skipped")
+check(!CaptureRule.shouldSkip(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"], sourceBundleID: nil,
+                              ignoreConcealed: false, excludedBundleIDs: []), "concealed copy kept when the setting is off")
+check(CaptureRule.shouldSkip(types: ["public.utf8-plain-text"], sourceBundleID: "com.example.vault",
+                             ignoreConcealed: true, excludedBundleIDs: ["com.example.vault"]), "copy from excluded app is skipped")
+check(!CaptureRule.shouldSkip(types: ["public.utf8-plain-text"], sourceBundleID: "com.example.editor",
+                              ignoreConcealed: true, excludedBundleIDs: ["com.example.vault"]), "normal copy is recorded")
+
 // MARK: - History store (SQLite persistence, dedupe, pruning, migration)
 
 func tempDir() -> URL {
@@ -202,9 +212,18 @@ MainActor.assumeIsolated {
         check(HistoryStore(directory: dir).items.count == 2, "migration runs once")
     }
 
+    // An unreadable history file is reported instead of silently running in memory.
+    do {
+        let dir = tempDir()
+        try? Data("not a database".utf8).write(to: dir.appendingPathComponent("history.sqlite"))
+        check(HistoryStore(directory: dir).storageError != nil, "unreadable database is reported")
+        check(HistoryStore(directory: tempDir()).storageError == nil, "healthy database reports no error")
+    }
+
     // ClipItem helpers.
     check(textItem("https://example.com/a?b=1").isLink, "URL detected as link")
     check(!textItem("see https://example.com").isLink, "sentence with URL is not a link")
+    check(!textItem("https://example.com/" + String(repeating: "a", count: 5000)).isLink, "huge clip is not a link")
     expectEqual(textItem("\n\n  first line  \nsecond").title, "first line", "title is first non-empty line")
 }
 

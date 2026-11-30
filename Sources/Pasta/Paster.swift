@@ -8,9 +8,16 @@ let log = Logger(subsystem: "io.github.chnthkksn.pasta", category: "app")
 
 @MainActor
 enum Paster {
-    /// Writes an item to the general pasteboard.
-    static func write(_ item: ClipItem, plainText: Bool, store: HistoryStore) {
+    /// Writes an item to the general pasteboard. Returns false, leaving the pasteboard
+    /// untouched, when an image item's file is missing.
+    @discardableResult
+    static func write(_ item: ClipItem, plainText: Bool, store: HistoryStore) -> Bool {
         let pb = NSPasteboard.general
+        var imageData: Data?
+        if item.kind == .image {
+            guard let url = store.imageURL(for: item), let data = try? Data(contentsOf: url) else { return false }
+            imageData = data
+        }
         pb.clearContents()
         switch item.kind {
         case .text:
@@ -19,7 +26,7 @@ enum Paster {
             if !plainText, let rtf = item.rtf { pb.setData(rtf, forType: .rtf) }
             pb.setString(item.text, forType: .string)
         case .image:
-            guard let url = store.imageURL(for: item), let data = try? Data(contentsOf: url) else { return }
+            guard let data = imageData else { break }
             pb.setData(data, forType: .png)
             if let tiff = NSImage(data: data)?.tiffRepresentation { pb.setData(tiff, forType: .tiff) }
         case .files:
@@ -27,6 +34,7 @@ enum Paster {
             pb.writeObjects(urls)
             if plainText { pb.setString(item.text, forType: .string) }
         }
+        return true
     }
 
     static func write(string: String) {

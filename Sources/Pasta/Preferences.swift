@@ -11,12 +11,10 @@ struct KeyCombo: Codable, Equatable {
     static let defaultPasteNext = KeyCombo(keyCode: UInt32(kVK_ANSI_V), carbonModifiers: UInt32(cmdKey | controlKey), display: "⌃⌘V")
     static let defaultToggleQueue = KeyCombo(keyCode: UInt32(kVK_ANSI_C), carbonModifiers: UInt32(cmdKey | controlKey), display: "⌃⌘C")
 
-    init(keyCode: UInt32, carbonModifiers: UInt32, display: String) {
-        self.keyCode = keyCode
-        self.carbonModifiers = carbonModifiers
-        self.display = display
-    }
+}
 
+// In an extension so Swift still generates the memberwise initializer.
+extension KeyCombo {
     init(event: NSEvent) {
         let flags = event.modifierFlags
         var carbon: UInt32 = 0
