@@ -13,6 +13,8 @@ public final class HistoryStore: ObservableObject {
     public let directory: URL
     public let imagesDirectory: URL
     private let db: ClipDatabase?
+    /// Set when history can't be opened or read; changes then last only until Pasta quits.
+    public private(set) var storageError: String?
     public var limit: () -> Int = { 500 }
 
     public init(directory: URL? = nil) {
@@ -27,9 +29,15 @@ public final class HistoryStore: ObservableObject {
         } catch {
             storeLog.error("Could not open history database: \(String(describing: error), privacy: .public)")
             db = nil
+            storageError = String(describing: error)
         }
         migrateLegacyJSON()
-        items = db?.loadAll() ?? []
+        do {
+            items = try db?.loadAll() ?? []
+        } catch {
+            storeLog.error("Could not read history database: \(String(describing: error), privacy: .public)")
+            storageError = String(describing: error)
+        }
     }
 
     // MARK: Queries
@@ -135,7 +143,7 @@ public final class HistoryStore: ObservableObject {
             decoder.dateDecodingStrategy = .iso8601
             let old = try decoder.decode([ClipItem].self, from: Data(contentsOf: legacy))
             try db.transaction { for item in old { try db.upsert(item) } }
-            let stored = Set(db.loadAll().map(\.id))
+            let stored = Set(try db.loadAll().map(\.id))
             guard old.allSatisfy({ stored.contains($0.id) }) else {
                 storeLog.error("Legacy migration incomplete; keeping history.json")
                 return

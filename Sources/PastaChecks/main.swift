@@ -202,6 +202,14 @@ MainActor.assumeIsolated {
         check(HistoryStore(directory: dir).items.count == 2, "migration runs once")
     }
 
+    // An unreadable history file is reported instead of silently running in memory.
+    do {
+        let dir = tempDir()
+        try? Data("not a database".utf8).write(to: dir.appendingPathComponent("history.sqlite"))
+        check(HistoryStore(directory: dir).storageError != nil, "unreadable database is reported")
+        check(HistoryStore(directory: tempDir()).storageError == nil, "healthy database reports no error")
+    }
+
     // ClipItem helpers.
     check(textItem("https://example.com/a?b=1").isLink, "URL detected as link")
     check(!textItem("see https://example.com").isLink, "sentence with URL is not a link")

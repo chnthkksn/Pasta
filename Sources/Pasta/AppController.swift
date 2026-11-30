@@ -74,6 +74,8 @@ final class AppController: NSObject, NSMenuDelegate {
             DispatchQueue.main.async { self?.updateStatusIcon() }
         }.store(in: &bag)
 
+        if let error = store.storageError { showStorageError(error) }
+
         if prefs.pasteOnSelect, !Paster.isTrusted, !prefs.didPromptAccessibility {
             prefs.didPromptAccessibility = true
             showAccessibilityIntro()
@@ -288,6 +290,22 @@ final class AppController: NSObject, NSMenuDelegate {
                 string: "A free, open-source clipboard manager for macOS.\ngithub.com/chnthkksn/Pasta",
                 attributes: [.font: NSFont.systemFont(ofSize: 11)]),
         ])
+    }
+
+    private func showStorageError(_ error: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Pasta can't save your clipboard history"
+        alert.informativeText = """
+        The history file in \(store.directory.path) couldn't be opened or read, so new copies \
+        will be lost when Pasta quits.
+
+        \(error)
+        """
+        alert.addButton(withTitle: "Show in Finder")
+        alert.addButton(withTitle: "OK")
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(store.directory) }
     }
 
     private func showAccessibilityIntro() {

@@ -45,9 +45,9 @@ public final class ClipDatabase {
 
     // MARK: Queries
 
-    public func loadAll() -> [ClipItem] {
+    public func loadAll() throws -> [ClipItem] {
         var items: [ClipItem] = []
-        try? query("""
+        try query("""
             SELECT id, kind, text, rtf, image_file, image_width, image_height, file_paths,
                    source_bundle_id, source_app_name, created, last_used, pinned, content_hash
             FROM clips ORDER BY last_used DESC
@@ -156,7 +156,9 @@ public final class ClipDatabase {
     private func query(_ sql: String, row: (OpaquePointer?) -> Void) throws {
         let stmt = try prepare(sql)
         defer { sqlite3_finalize(stmt) }
-        while sqlite3_step(stmt) == SQLITE_ROW { row(stmt) }
+        var rc = sqlite3_step(stmt)
+        while rc == SQLITE_ROW { row(stmt); rc = sqlite3_step(stmt) }
+        guard rc == SQLITE_DONE else { throw DBError.step(String(cString: sqlite3_errmsg(db))) }
     }
 
     private static func string(_ stmt: OpaquePointer?, _ col: Int32) -> String? {
