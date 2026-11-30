@@ -86,7 +86,7 @@ final class AppController: NSObject, NSMenuDelegate {
 
     func paste(_ item: ClipItem, plainText: Bool, autoPaste: Bool? = nil) {
         panel.hide()
-        Paster.write(item, plainText: plainText, store: store)
+        guard Paster.write(item, plainText: plainText, store: store) else { NSSound.beep(); return }
         monitor.ignoreCurrentContents()
         store.touch(item.id)
         if autoPaste ?? prefs.pasteOnSelect { Paster.sendPasteKeystroke() }
