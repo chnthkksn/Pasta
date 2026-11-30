@@ -54,7 +54,6 @@ struct GeneralSettings: View {
     @ObservedObject var store: HistoryStore
     let clearHistory: () -> Void
     @StateObject private var state = GeneralState()
-    private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
@@ -106,7 +105,11 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onReceive(timer) { _ in state.trusted = Paster.isTrusted }
+        // Re-check when Pasta becomes active, e.g. coming back from System Settings. A timer here
+        // would keep firing after the window closes, because the window is kept for reuse.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            state.trusted = Paster.isTrusted
+        }
     }
 }
 
